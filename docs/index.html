@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GitMach — 为大仓库与高密度工作流打造的高性能 Git 桌面客户端</title>
+    <meta
+      name="description"
+      content="GitMach 是一款基于 Tauri 2.0 与 Rust 构建的高性能 Git 桌面客户端，提供大文件内存映射预览、Web Worker 双栏 Diff、SVG 提交拓扑图谱、批量 Cherry-pick 编排与 6 套内置主题。"
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="bg-backdrop" aria-hidden="true"></div>
+
+    <!-- 顶部粘性液态玻璃导航栏 -->
+    <header class="site-nav">
+      <div class="container nav-inner">
+        <a href="#top" class="brand-link">
+          <svg width="28" height="28" viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="nav-plate" x1="96" y1="48" x2="928" y2="976" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#222938" />
+                <stop offset="50%" stop-color="#141924" />
+                <stop offset="100%" stop-color="#0B0E15" />
+              </linearGradient>
+              <linearGradient id="nav-gold" x1="340" y1="220" x2="860" y2="780" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FEF3C7" />
+                <stop offset="32%" stop-color="#FBBF24" />
+                <stop offset="100%" stop-color="#D97706" />
+              </linearGradient>
+              <linearGradient id="nav-steel" x1="210" y1="220" x2="540" y2="820" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#F8FAFC" />
+                <stop offset="100%" stop-color="#CBD5E1" />
+              </linearGradient>
+            </defs>
+            <rect x="20" y="20" width="984" height="984" rx="228" fill="url(#nav-plate)" />
+            <path d="M 244 764 L 244 292 L 512 560 L 796 276" stroke="url(#nav-steel)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M 512 560 L 796 276 L 796 764" stroke="url(#nav-gold)" stroke-width="96" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M 624 276 L 796 276 L 796 448" stroke="#FFFBEB" stroke-width="88" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="244" cy="764" r="66" fill="#0D1119" stroke="#F8FAFC" stroke-width="30" />
+            <circle cx="512" cy="560" r="56" fill="#FBBF24" stroke="#0D1119" stroke-width="22" />
+          </svg>
+          <span>GitMach</span>
+          <span class="brand-tag">GPL-3.0</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary Navigation">
+          <a href="#top" data-i18n="nav.playground">交互体验</a>
+          <a href="#features" data-i18n="nav.features">核心能力</a>
+          <a href="#themes" data-i18n="nav.themes">主题引擎</a>
+          <a href="#architecture" data-i18n="nav.arch">架构与命令</a>
+        </nav>
+
+        <div class="nav-actions">
+          <div class="lang-switch" role="group" aria-label="Language Switcher">
+            <button type="button" class="lang-btn is-active" data-lang-btn="zh">中文</button>
+            <button type="button" class="lang-btn" data-lang-btn="en">EN</button>
+          </div>
+          <a
+            href="https://github.com/SpaceNemo/git-mach"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-ghost btn-sm"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+              <path d="M9 18c-4.51 2-5-2-7-2" />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero 非对称首屏 + 可交互虚拟工作台 -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy reveal is-visible">
+            <div class="eyebrow">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span data-i18n="hero.badge">v1.0.0 · Tauri 2.0 + Rust · GPL-3.0 开源</span>
+            </div>
+
+            <h1 class="hero-title" data-i18n="hero.title">
+              为大仓库与高密度 Git 工作流打造的<span class="accent-word">音速引擎</span>
+            </h1>
+
+            <p class="hero-sub" data-i18n="hero.subtitle">
+              以 Rust 与 libgit2 驱动核心状态读取，配合 Vue 3 虚拟滚动与 Web Worker 异步 Diff 解析。即使面对数十万提交与海量变更文件，也能以毫秒级响应完成浏览、拣选、变基与冲突裁决。
+            </p>
+
+            <div class="hero-actions">
+              <a
+                href="https://github.com/SpaceNemo/git-mach/releases"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-primary"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" x2="12" y1="15" y2="3" />
+                </svg>
+                <span data-i18n="hero.ctaDownload">前往 GitHub Releases 下载</span>
+              </a>
+              <a href="#features" class="btn btn-ghost">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3" />
+                </svg>
+                <span data-i18n="hero.ctaExplore">探索核心能力</span>
+              </a>
+            </div>
+
+            <div class="hero-metrics">
+              <div>
+                <div class="metric-val">64 KB</div>
+                <div class="metric-lbl" data-i18n="hero.m1">mmap 内存映射分块</div>
+              </div>
+              <div>
+                <div class="metric-val">150</div>
+                <div class="metric-lbl" data-i18n="hero.m2">历史滑动分页窗口</div>
+              </div>
+              <div>
+                <div class="metric-val">6</div>
+                <div class="metric-lbl" data-i18n="hero.m3">内置深浅色主题</div>
+              </div>
+              <div>
+                <div class="metric-val">3.7 MB</div>
+                <div class="metric-lbl" data-i18n="hero.m4">轻量安装包体积</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：纯虚构示例工程的可交互模拟工作台 -->
+          <div class="workbench reveal is-visible" id="workbench" data-stage-theme="obsidian-mach">
+            <div class="wb-titlebar">
+              <div class="wb-win-left">
+                <div class="wb-dots" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </div>
+                <div class="wb-repo-pill">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="6" x2="6" y1="3" y2="15" />
+                    <circle cx="18" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <path d="M18 9a9 9 0 0 1-9 9" />
+                  </svg>
+                  <span>orbital-synth</span>
+                </div>
+              </div>
+
+              <div class="wb-tabs" role="tablist">
+                <button type="button" class="wb-tab is-active" data-wb-tab="graph" data-i18n="wb.tabGraph">提交图谱</button>
+                <button type="button" class="wb-tab" data-wb-tab="diff" data-i18n="wb.tabDiff">双栏 Diff</button>
+                <button type="button" class="wb-tab" data-wb-tab="cherry" data-i18n="wb.tabCherry">批量 Cherry-pick</button>
+              </div>
+            </div>
+
+            <div class="wb-body">
+              <!-- 左侧虚构分支列表与实时筛选 -->
+              <aside class="wb-sidebar">
+                <div class="wb-search-wrap">
+                  <svg class="wb-search-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input
+                    id="wbBranchSearch"
+                    type="text"
+                    class="wb-search"
+                    placeholder="筛选分支..."
+                    data-i18n-placeholder="wb.searchPlaceholder"
+                  />
+                </div>
+
+                <div>
+                  <div class="wb-group-title" data-i18n="wb.localBranches">本地分支 (4)</div>
+                  <div class="wb-branch-list" id="wbLocalBranches"></div>
+                </div>
+
+                <div>
+                  <div class="wb-group-title" data-i18n="wb.remoteBranches">远程分支 (3)</div>
+                  <div class="wb-branch-list" id="wbRemoteBranches"></div>
+                </div>
+              </aside>
+
+              <!-- 右侧动态视图区 -->
+              <div class="wb-main">
+                <!-- 1. 提交图谱面板 -->
+                <div class="wb-panel is-active" data-wb-panel="graph">
+                  <div class="graph-wrap">
+                    <svg class="graph-svg" viewBox="0 0 74 228" fill="none" aria-hidden="true">
+                      <!-- 主干轨 -->
+                      <line x1="22" y1="19" x2="22" y2="209" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" />
+                      <!-- feat/audio-graph 分支轨迹（连续贝塞尔连接） -->
+                      <path
+                        d="M 22 19 C 22 38, 46 38, 46 57 L 46 95 C 46 118, 22 134, 22 171"
+                        stroke="#F59E0B"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                      />
+                      <!-- fix/shader-cache 分支轨迹 -->
+                      <path
+                        d="M 22 171 C 22 151, 62 153, 62 133"
+                        stroke="#10B981"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                      />
+                      <!-- 提交节点 -->
+                      <circle cx="22" cy="19" r="5" fill="#111317" stroke="#38BDF8" stroke-width="2.5" />
+                      <circle cx="46" cy="57" r="4.5" fill="#111317" stroke="#F59E0B" stroke-width="2.5" />
+                      <circle cx="46" cy="95" r="4.5" fill="#111317" stroke="#F59E0B" stroke-width="2.5" />
+                      <circle cx="62" cy="133" r="4.5" fill="#111317" stroke="#10B981" stroke-width="2.5" />
+                      <circle cx="22" cy="171" r="4.5" fill="#111317" stroke="#38BDF8" stroke-width="2.5" />
+                      <circle cx="22" cy="209" r="4.5" fill="#111317" stroke="#38BDF8" stroke-width="2.5" />
+                    </svg>
+                    <div class="commit-rows" id="wbCommitRows"></div>
+                  </div>
+
+                  <div class="wb-commit-detail" id="wbCommitDetail"></div>
+                </div>
+
+                <!-- 2. 双栏 / 统一 Diff 面板 -->
+                <div class="wb-panel" data-wb-panel="diff">
+                  <div class="wb-subbar">
+                    <span class="mono">src/dsp/filter_bank.rs</span>
+                    <div class="diff-mode-toggle">
+                      <button type="button" class="diff-mode-btn is-active" data-diff-mode="split" data-i18n="wb.diffSplit">双栏对比</button>
+                      <button type="button" class="diff-mode-btn" data-diff-mode="unified" data-i18n="wb.diffUnified">统一视图</button>
+                    </div>
+                  </div>
+                  <div class="wb-diff-code" id="wbDiffContainer"></div>
+                </div>
+
+                <!-- 3. 批量 Cherry-pick 面板 -->
+                <div class="wb-panel" data-wb-panel="cherry">
+                  <div class="wb-subbar">
+                    <span data-i18n="wb.cpHeader">祖先拓扑排序 · patch-id 去重预校验</span>
+                    <button type="button" class="btn btn-primary btn-sm" id="wbRunCherryBtn" data-i18n="wb.cpRun">运行预检演示</button>
+                  </div>
+                  <div class="wb-cp-body">
+                    <div class="cp-queue" id="wbCherryQueue"></div>
+                    <div class="cp-progress-track">
+                      <div class="cp-progress-bar" id="wbCherryBar"></div>
+                    </div>
+                    <div class="cp-log" id="wbCherryLog" data-i18n="wb.cpIdle">
+                      待执行：已按提交祖先深度完成拓扑排序（3 条提交）。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="wb-statusbar">
+              <div class="mono">
+                <span data-i18n="wb.statusDemo">演示仓库 (虚构数据)</span> · <span id="wbActiveBranchLabel">main</span>
+              </div>
+              <div class="theme-dots" id="wbThemeDots" aria-label="Stage Theme Selector"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 核心特性 Spotlight Bento 2.0（非对称 7:5 + 5:7 网格） -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <div class="section-kicker" data-i18n="feat.kicker">ENGINE CAPABILITIES</div>
+              <h2 class="section-title" data-i18n="feat.title">针对高频开发痛点重构每一条交互链路</h2>
+            </div>
+            <p class="section-desc" data-i18n="feat.subtitle">
+              不堆砌花哨噱头，聚焦大仓库性能瓶颈、复杂历史整理与零失误提交体验。
+            </p>
+          </div>
+
+          <div class="bento-grid">
+            <!-- 卡片 1（宽 7）: 大仓库与 mmap 大文件引擎 -->
+            <article class="bento-card span-7 reveal" data-spotlight>
+              <div class="bento-head">
+                <div>
+                  <h3 class="bento-title" data-i18n="feat.c1Title">大文件安全拦截与 64 KB 内存映射预览</h3>
+                  <p class="bento-desc" data-i18n="feat.c1Desc">
+                    自动识别超过阈值的大型文本与二进制资产，避免主线程卡死；借助 memmap2 按 64 KB 滑窗按需读取，支持任意字节偏移翻页与二进制逻辑锁防覆盖。
+                  </p>
+                </div>
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M7 8h10" />
+                    <path d="M7 12h6" />
+                    <path d="M7 16h8" />
+                  </svg>
+                </div>
+              </div>
+
+              <div class="bento-demo">
+                <div class="mmap-header">
+                  <span>assets/telemetry_dump.bin (148.6 MB)</span>
+                  <span id="mmapOffsetLabel">0x00010000 · 64 KB window</span>
+                </div>
+                <div class="mmap-blocks" id="mmapBlocks"></div>
+                <input id="mmapSlider" class="mmap-slider" type="range" min="0" max="11" value="2" aria-label="Memory Map Window Offset" />
+              </div>
+            </article>
+
+            <!-- 卡片 2（窄 5）: 批量 Cherry-pick 重设计 -->
+            <article class="bento-card span-5 reveal" data-spotlight>
+              <div class="bento-head">
+                <div>
+                  <h3 class="bento-title" data-i18n="feat.c2Title">批量 Cherry-pick 拓扑编排</h3>
+                  <p class="bento-desc" data-i18n="feat.c2Desc">
+                    支持 Ctrl / Shift / 框选多条提交后自动拓扑排序、检测遗漏依赖与 patch-id 重复提交；冲突时暂停等待解决，随时恢复或一键整批回滚。
+                  </p>
+                </div>
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 3v12" />
+                    <circle cx="18" cy="6" r="3" />
+                    <circle cx="6" cy="18" r="3" />
+                    <path d="M18 9a9 9 0 0 1-9 9" />
+                  </svg>
+                </div>
+              </div>
+
+              <div class="bento-demo cp-mini-steps">
+                <div class="cp-mini-row">
+                  <span>1. Topo Sort &amp; Gap Check</span>
+                  <span class="cp-pill-ok" data-i18n="feat.c2Step1">依赖完整</span>
+                </div>
+                <div class="cp-mini-row">
+                  <span>2. patch-id Pre-flight</span>
+                  <span class="cp-pill-ok" data-i18n="feat.c2Step2">无重复补丁</span>
+                </div>
+                <div class="cp-mini-row">
+                  <span>3. Atomic Batch Rollback</span>
+                  <span class="cp-pill-warn" data-i18n="feat.c2Step3">支持断点恢复</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 卡片 3（窄 5）: 交互式 Rebase 与三向冲突台 -->
+            <article class="bento-card span-5 reveal" data-spotlight>
+              <div class="bento-head">
+                <div>
+                  <h3 class="bento-title" data-i18n="feat.c3Title">交互式 Rebase 与三向冲突解决</h3>
+                  <p class="bento-desc" data-i18n="feat.c3Desc">
+                    点击下方动作徽章切换 pick / reword / squash / drop 策略，结合三向合并工作台按 Ours / Theirs 快速裁决或标记冲突状态。
+                  </p>
+                </div>
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="16 3 21 3 21 8" />
+                    <line x1="4" x2="21" y1="20" y2="3" />
+                    <polyline points="21 16 21 21 16 21" />
+                    <line x1="15" x2="21" y1="15" y2="21" />
+                    <line x1="4" x2="9" y1="4" y2="9" />
+                  </svg>
+                </div>
+              </div>
+
+              <div class="bento-demo rebase-list" id="rebaseMiniList">
+                <div class="rebase-row">
+                  <button type="button" class="rebase-action-btn" data-act="pick">pick</button>
+                  <span class="mono">a4b7d21</span>
+                  <span class="commit-msg">SIMD biquad filter bank</span>
+                </div>
+                <div class="rebase-row">
+                  <button type="button" class="rebase-action-btn" data-act="squash">squash</button>
+                  <span class="mono">8e2c519</span>
+                  <span class="commit-msg">lock-free ring cursor</span>
+                </div>
+                <div class="rebase-row">
+                  <button type="button" class="rebase-action-btn" data-act="reword">reword</button>
+                  <span class="mono">5d78e02</span>
+                  <span class="commit-msg">evict stale shader cache</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 卡片 4（宽 7）: 工作区多选、Hunk 暂存与稳健提交 -->
+            <article class="bento-card span-7 reveal" data-spotlight>
+              <div class="bento-head">
+                <div>
+                  <h3 class="bento-title" data-i18n="feat.c4Title">高效率工作区：多选暂存、Hunk 级控制与明确报错反馈</h3>
+                  <p class="bento-desc" data-i18n="feat.c4Desc">
+                    支持 Ctrl+单击 多选与 Ctrl+A 全选文件批量暂存或解决冲突；单输入框简洁提交配合实时进度条与「绕过提交钩子」开关，完整呈现可复制的 Git 错误弹窗。
+                  </p>
+                </div>
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 11 12 14 22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                  </svg>
+                </div>
+              </div>
+
+              <div class="bento-demo ws-mini-grid">
+                <div class="ws-file-list">
+                  <div class="ws-file-item is-selected">
+                    <span>src/dsp/filter_bank.rs</span>
+                    <span>M</span>
+                  </div>
+                  <div class="ws-file-item is-selected">
+                    <span>shaders/bloom_pass.wgsl</span>
+                    <span>M</span>
+                  </div>
+                  <div class="ws-file-item">
+                    <span>src/audio/ring_buf.rs</span>
+                    <span>A</span>
+                  </div>
+                </div>
+                <div class="ws-options">
+                  <div class="hook-toggle">
+                    <span data-i18n="feat.c4Opt1">多选快捷操作</span>
+                    <span class="hook-pill">Ctrl+Click / Ctrl+A</span>
+                  </div>
+                  <div class="hook-toggle">
+                    <span data-i18n="feat.c4Opt2">绕过提交钩子</span>
+                    <span class="hook-pill">--no-verify</span>
+                  </div>
+                  <div class="hook-toggle">
+                    <span data-i18n="feat.c4Opt3">冲突快速裁决</span>
+                    <span class="hook-pill">Ours / Theirs</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 套内置主题引擎展示区 -->
+      <section class="section" id="themes">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <div class="section-kicker" data-i18n="theme.kicker">THEME ENGINE</div>
+              <h2 class="section-title" data-i18n="theme.title">6 套原研深浅色主题，支持跟随系统切换</h2>
+            </div>
+            <p class="section-desc" data-i18n="theme.subtitle">
+              点击任意主题色卡，上方的演示工作台将即时同步配色方案。
+            </p>
+          </div>
+
+          <div class="themes-grid reveal" id="themeCardsGrid"></div>
+        </div>
+      </section>
+
+      <!-- 三层技术架构与快速命令 -->
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <div class="section-kicker" data-i18n="arch.kicker">ARCHITECTURE &amp; CLI</div>
+              <h2 class="section-title" data-i18n="arch.title">轻量化三层架构与本地构建命令</h2>
+            </div>
+            <p class="section-desc" data-i18n="arch.subtitle">
+              前端专注响应与渲染调度，底层交由 Rust 原生进程与内存映射安全处理。
+            </p>
+          </div>
+
+          <div class="arch-split reveal">
+            <div class="arch-diagram">
+              <div class="mono" style="font-size: 12px; color: var(--accent-bright);" data-i18n="arch.diagramLabel">
+                SYSTEM TOPOLOGY
+              </div>
+              <div class="arch-tiers">
+                <div class="arch-tier">
+                  <div class="arch-tier-name" data-i18n="arch.t1Name">UI 渲染层</div>
+                  <div class="arch-tier-items">Vue 3 · TypeScript · Pinia · @tanstack/vue-virtual · Web Worker Diff · Tailwind CSS v4</div>
+                </div>
+                <div class="arch-tier">
+                  <div class="arch-tier-name" data-i18n="arch.t2Name">IPC 桥接层</div>
+                  <div class="arch-tier-items">Tauri 2.0 Commands &amp; Events · 异步流式推送 · notify 文件监听防抖刷新</div>
+                </div>
+                <div class="arch-tier">
+                  <div class="arch-tier-name" data-i18n="arch.t3Name">Rust 原生引擎</div>
+                  <div class="arch-tier-items">git2 (libgit2) · Git CLI 子进程 · Tokio · Rayon 并行 · memmap2 64KB 分块</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="cmd-list">
+              <div class="cmd-row">
+                <div>
+                  <div class="cmd-label" data-i18n="arch.cmd1">克隆仓库并安装依赖</div>
+                  <div class="cmd-code">git clone https://github.com/SpaceNemo/git-mach.git &amp;&amp; pnpm install</div>
+                </div>
+                <button type="button" class="copy-btn" data-copy-cmd="git clone https://github.com/SpaceNemo/git-mach.git && pnpm install">
+                  <span data-i18n="common.copy">复制</span>
+                </button>
+              </div>
+              <div class="cmd-row">
+                <div>
+                  <div class="cmd-label" data-i18n="arch.cmd2">启动 Tauri 桌面热更新调试</div>
+                  <div class="cmd-code">pnpm tauri dev</div>
+                </div>
+                <button type="button" class="copy-btn" data-copy-cmd="pnpm tauri dev">
+                  <span data-i18n="common.copy">复制</span>
+                </button>
+              </div>
+              <div class="cmd-row">
+                <div>
+                  <div class="cmd-label" data-i18n="arch.cmd3">构建生产版与简体中文安装包</div>
+                  <div class="cmd-code">pnpm tauri build</div>
+                </div>
+                <button type="button" class="copy-btn" data-copy-cmd="pnpm tauri build">
+                  <span data-i18n="common.copy">复制</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 页脚版权与联系信息 -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <span>Copyright (C) 2026 caolulu (</span><a href="https://github.com/SpaceNemo" target="_blank" rel="noopener noreferrer" style="color: var(--accent-bright);">SpaceNemo</a><span>) · </span>
+          <span data-i18n="footer.license">基于 GNU General Public License v3.0 (GPL-3.0) 协议开源</span>
+        </div>
+
+        <div class="footer-links">
+          <a href="https://github.com/SpaceNemo/git-mach" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/SpaceNemo/git-mach/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">下载发行版</a>
+          <a href="https://github.com/SpaceNemo/git-mach/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+          <button type="button" class="footer-copy-email" id="copyEmailBtn">caoluluu@163.com</button>
+        </div>
+      </div>
+    </footer>
+
+    <div class="site-toast" id="siteToast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

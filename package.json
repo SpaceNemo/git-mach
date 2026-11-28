@@ -1,0 +1,46 @@
+{
+  "name": "git-mach",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "author": {
+    "name": "caolulu",
+    "email": "caoluluu@163.com",
+    "url": "https://github.com/SpaceNemo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SpaceNemo/git-mach.git"
+  },
+  "homepage": "https://github.com/SpaceNemo/git-mach#readme",
+  "bugs": {
+    "url": "https://github.com/SpaceNemo/git-mach/issues"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "gen:icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "@tanstack/vue-virtual": "^3.13.6",
+    "@tauri-apps/api": "^2.5.0",
+    "@tauri-apps/plugin-dialog": "^2.2.2",
+    "@tauri-apps/plugin-opener": "^2.2.7",
+    "lucide-vue-next": "^0.511.0",
+    "pinia": "^3.0.2",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@tailwindcss/vite": "^4.1.4",
+    "@tauri-apps/cli": "^2.5.0",
+    "@vitejs/plugin-vue": "^5.2.3",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vue-tsc": "^2.2.8"
+  }
+}
